@@ -51,23 +51,32 @@ def train_epoch_adv(model, dataloader, optimizer, device, epoch,
     pbar = tqdm(dataloader, desc="Adv Training")
     for images, captions in pbar:
         images = images.to(device)
-        B = len(captions)
-        split = int(B * mix_ratio)
 
-        if split > 0:
+        if mix_ratio > 0.0:
             model.eval()
-            images_adv = attack_fn(model, images[:split], captions[:split],
+            images_adv = attack_fn(model, images, captions,
                                    epsilon=curr_epsilon, steps=steps, alpha=alpha,
                                    **attack_kwargs)
             model.train()
-            images = torch.cat([images_adv, images[split:]], dim=0)
 
         optimizer.zero_grad()
-        loss, _, _ = model(images, captions)
-        loss.backward()
+
+        if mix_ratio < 1.0:
+            loss_clean, _, _ = model(images, captions)
+            ((1 - mix_ratio) * loss_clean).backward()
+        else:
+            loss_clean = 0.0
+
+        if mix_ratio > 0.0:
+            loss_adv, _, _ = model(images_adv, captions)
+            (mix_ratio * loss_adv).backward()
+        else:
+            loss_adv = 0.0
+
         optimizer.step()
-        total_loss += loss.item()
-        pbar.set_postfix({"loss": f"{loss.item():.4f}", "eps": f"{curr_epsilon:.5f}"})
+        display_loss = (1 - mix_ratio) * loss_clean + mix_ratio * loss_adv
+        total_loss += float(display_loss)
+        pbar.set_postfix({"loss": f"{float(display_loss):.4f}", "eps": f"{curr_epsilon:.5f}"})
     return total_loss / len(dataloader)
 
 def validate(model, dataloader, device, ks=(1, 5, 10)):
