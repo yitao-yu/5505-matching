@@ -72,7 +72,7 @@ def _pgd_cw(wrapper, images, labels, epsilon, steps, alpha):
 ####
 
 
-def evaluate_under_attack(model, dataloader, attack_name, epsilons, device, ks=(1, 5, 10)):
+def evaluate_under_attack(model, dataloader, attack_name, epsilons, device, ks=(1, 5, 10), full_candidates=False):
     attack_map = {
         "fgsm": torchattacks.FGSM,
         "pgd": torchattacks.PGD,
@@ -109,23 +109,28 @@ def evaluate_under_attack(model, dataloader, attack_name, epsilons, device, ks=(
 
     for eps in epsilons:
         adv_img_embeds = []
-        print(f"\n--- Attack: {attack_name.upper()}  eps={eps} ---")
+        mode = "full candidates" if full_candidates else "batch"
+        print(f"\n--- Attack: {attack_name.upper()}  eps={eps}  [{mode}] ---")
 
         for i in tqdm(range(0, len(all_images), dataloader.batch_size)):
             batch_images = all_images[i:i + dataloader.batch_size].clone().to(device)
-            batch_captions = all_flat_captions[i:i + dataloader.batch_size]
-            B = len(batch_captions)
-            with torch.no_grad():
-                txt_embeds_batch = model.encode_text(batch_captions)
+            B = len(batch_images)
 
-            wrapper = AttackWrapper(model, txt_embeds_batch)
-            labels = torch.arange(B, device=device)
+            if full_candidates:
+                wrapper = AttackWrapper(model, all_txt_embeds)
+                labels = torch.arange(i, i + B, device=device)
+            else:
+                batch_captions = all_flat_captions[i:i + dataloader.batch_size]
+                with torch.no_grad():
+                    txt_embeds_batch = model.encode_text(batch_captions)
+                wrapper = AttackWrapper(model, txt_embeds_batch)
+                labels = torch.arange(B, device=device)
 
             if attack_name == "cw":
                 attacker = AttackCls(wrapper, c=eps * 255, steps=100)
             else:
                 attacker = AttackCls(wrapper, eps=eps)
-            
+
             images_adv = attacker(batch_images, labels)
 
             with torch.no_grad():

@@ -17,6 +17,8 @@ def main():
     parser.add_argument("--attack", default="pgd", choices=["fgsm", "pgd", "cw"])
     parser.add_argument("--epsilons", default="2/255,4/255,6/255,8/255")
     parser.add_argument("--split", default="test", choices=["val", "test"])
+    parser.add_argument("--full-candidates", action="store_true", default=False,
+                        help="Use full candidate text embeddings (not just batch) to create adversarial attacks")
     args = parser.parse_args()
 
     checkpoint_path =  f"{args.checkpoint_dir}/{args.model}/best_model.pth"
@@ -34,7 +36,7 @@ def main():
     dataset = Flickr8kEvalDataset(split)
     loader = DataLoader(
         dataset,
-        batch_size=config.BATCH_SIZE,
+        batch_size=config.EVAL_BATCH_SIZE,
         shuffle=False,
         num_workers=4,
         collate_fn=collate_eval,
@@ -44,7 +46,8 @@ def main():
 
     epsilons = [eval(e) for e in args.epsilons.split(",")]
     ks = (1, 5, 10)
-    results = evaluate_under_attack(model, loader, args.attack, epsilons, device, ks)
+    results = evaluate_under_attack(model, loader, args.attack, epsilons, device, ks,
+                                     full_candidates=args.full_candidates)
 
     print("\n" + "=" * 70)
     header = f"{'Attack: ' + args.attack.upper():<12} | {'ε':>8} | {'I→T R@1':>9} {'I→T R@5':>9} {'I→T R@10':>9} | {'T→I R@1':>9} {'T→I R@5':>9} {'T→I R@10':>9}"

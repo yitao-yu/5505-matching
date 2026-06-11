@@ -29,7 +29,7 @@ def main():
     test_dataset = Flickr8kEvalDataset(config.TEST_SPLIT)
     test_loader = DataLoader(
         test_dataset,
-        batch_size=config.BATCH_SIZE,
+        batch_size=config.EVAL_BATCH_SIZE,
         shuffle=False,
         num_workers=4,
         collate_fn=collate_eval,

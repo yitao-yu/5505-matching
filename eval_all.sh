@@ -13,6 +13,7 @@ for model in "${MODELS[@]}"; do
         if [ "$attack" = "natural" ]; then
             python evaluate.py --model "$model"
         else
+            # python evaluate_attack.py --model "$model" --attack "$attack" --full-candidates
             python evaluate_attack.py --model "$model" --attack "$attack"
         fi
     done
